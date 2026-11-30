@@ -244,9 +244,9 @@ PowerShell 可用 `Copy-Item .env.demo.example .env`（先确认没有现有 `.e
 
 </details>
 
-## 📜 License
+## 📜 项目声明
 
-私有项目，未开源。
+面向电力信息化与后端架构展示的个人软件原型（[数智化电厂 12 模块作品集](https://github.com/lanxinova/smart-power-plant) · [在线交互演练台](https://lanxinova.github.io/power-plant.html)），全部采用模拟场景与虚构数据。
 
 
 ## 持续维护
@@ -275,3 +275,11 @@ PowerShell 可用 `Copy-Item .env.demo.example .env`（先确认没有现有 `.e
 路线详情可提交带时间的离线观测。等价 API 为 `POST /api/routes/{id}/chemistry-observations`，例如累计读数 `{"observed_at":"2030-01-02T08:00:00+08:00","value":24}`；时钟演练只传时间。返回 `data.task_id` 指向对应任务，无需任务时为空。最近一次同时间同读数可重传；累计/条件观测早于最近时间、同时间不同值或运行小时倒退时返回 409。每次运行使用同一路线锁保护任务与观测状态，异常时整笔回滚。
 
 化学触发任务使用 CH 编号，任务详情展示规则、触发时间、读数、操作者和生成时的测点/条款。点检员在相应仪表测点录入 ABNORMAL 或 SEVERE 后，由现有点检流程生成设备缺陷，可由记录的 defect_id 追溯派工与验收；重复提交同一记录返回原缺陷关联。本功能输入为离线时钟或手工演练值，未连接厂站设备、生产控制或仪表采集。既有库使用 `python -m app.migrate upgrade` 后以 `python -m app.migrate check` 检查，历史任务保留原记录。
+
+### 设备周期维护与计量检定提醒（PP-130）
+
+有写权限的用户通过 `PUT /api/equipments/{id}/calibration-plan` 为运行或备用设备配置周期检定（`CALIBRATION`）或周期维护（`MAINTENANCE`）计划，指定周期天数 `interval_days`、临期提前天数 `lead_days`（`< interval_days`）、上次完成日 `last_completed_on` 及可选证书号与规程引用。
+
+- 只读查询：`GET /api/equipments/calibration-status?as_of=YYYY-MM-DD` 返回 `OK`、`DUE_SOON`（临期）、`OVERDUE`（到期/超期）状态而不改写数据库。
+- 幂等提醒扫描：`POST /api/equipments/calibration-scan`（及定时任务 `sweep_calibration_reminders`）使用设备行锁按周期（`cycle`）与阶段（`DUE_SOON` → `OVERDUE`）去重，重复扫描或并发扫描同一阶段不重复发出提醒；从临期跨入超期时升级发送一次 `OVERDUE` 提醒。
+- 复检/维护续期：`POST /api/equipments/{id}/calibration-renewals` 校验完成日期不早于上次记录，推进至下一周期并重置提醒窗口；相同请求可幂等重放，同日篡改证书号返回 `409`。升级迁移目标版本为 `0007_calibration_reminders`。

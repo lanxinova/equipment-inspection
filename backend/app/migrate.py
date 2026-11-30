@@ -10,7 +10,8 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.schema_contract import validate_structure
 
-HEAD = '0006_chemistry_triggers'
+HEAD = '0007_calibration_reminders'
+CHEMISTRY = '0006_chemistry_triggers'
 SNAPSHOTS = '0005_clause_snapshots'
 RELIABILITY = '0004_reliability_state'
 RECEIPTS = '0003_purchase_receipts'
@@ -34,7 +35,7 @@ def _revision(connection):
             or inspector.get_check_constraints('alembic_version')):
         raise RuntimeError('Unknown version table structure')
     rows = connection.execute(text('SELECT version_num FROM alembic_version')).scalars().all()
-    if len(rows) != 1 or rows[0] not in (HEAD, SNAPSHOTS, RELIABILITY, RECEIPTS, PREVIOUS, BASELINE):
+    if len(rows) != 1 or rows[0] not in (HEAD, CHEMISTRY, SNAPSHOTS, RELIABILITY, RECEIPTS, PREVIOUS, BASELINE):
         raise RuntimeError('Unknown or incomplete database version; no changes made')
     return rows[0]
 
@@ -69,7 +70,7 @@ def upgrade_database(engine):
             else:
                 raise RuntimeError('Supported databases are SQLite and PostgreSQL')
             revision = _revision(connection)
-            require_receipts = revision in (HEAD, SNAPSHOTS, RELIABILITY, RECEIPTS) or (
+            require_receipts = revision in (HEAD, CHEMISTRY, SNAPSHOTS, RELIABILITY, RECEIPTS) or (
                 revision is None and 'purchase_receipts' in inspect(connection).get_table_names())
             inspector = inspect(connection)
             has_snapshot_columns = revision is None and any(
@@ -82,11 +83,20 @@ def upgrade_database(engine):
                     c['name'] in names for c in inspector.get_columns(table))
                 for table, names in [('inspection_tasks', {'trigger_snapshot'}),
                                      ('inspection_routes', {'chemistry_rule', 'chemistry_state'})])
-            validate_structure(connection, require_chemistry=revision == HEAD or has_chemistry_columns,
-                               require_snapshots=revision in (HEAD, SNAPSHOTS) or has_snapshot_columns,
+            has_calibration_columns = (
+                revision is None
+                and 'equipments' in inspector.get_table_names()
+                and any(
+                    c['name'] in {'calibration_plan', 'calibration_state'}
+                    for c in inspector.get_columns('equipments')
+                )
+            )
+            validate_structure(connection, require_calibration=revision == HEAD or has_calibration_columns,
+                               require_chemistry=revision in (HEAD, CHEMISTRY) or has_chemistry_columns,
+                               require_snapshots=revision in (HEAD, CHEMISTRY, SNAPSHOTS) or has_snapshot_columns,
                                allow_legacy=revision in (None, BASELINE),
                                require_receipts=require_receipts,
-                               require_reliability=revision in (HEAD, SNAPSHOTS, RELIABILITY) or (revision is None and any(
+                               require_reliability=revision in (HEAD, CHEMISTRY, SNAPSHOTS, RELIABILITY) or (revision is None and any(
                                    name in inspect(connection).get_table_names() for name in
                                    ('purchase_number_sequences', 'safety_outbox'))))
             if 'inspection_records' in inspect(connection).get_table_names():

@@ -8,19 +8,20 @@
 
 ## 业务链路
 
-路线配置和测点绑定 → 手工或定时生成任务 → 提交点检记录 → 异常生成缺陷 → 检修验收。
+路线配置和测点绑定 → 手工或定时生成任务 → 提交点检记录 → 异常生成缺陷 → 检修验收；设备可配置周期维护与计量检定临期/到期提醒及续期闭环。
 
 ## 源码入口
 
 - [backend/app/api/routes_api.py](backend/app/api/routes_api.py)
 - [backend/app/api/tasks.py](backend/app/api/tasks.py)
 - [backend/app/services/chemistry.py](backend/app/services/chemistry.py)
+- [backend/app/services/calibration.py](backend/app/services/calibration.py)
 - [backend/app/api/defects.py](backend/app/api/defects.py)
 - [frontend/src/pages/TaskList.tsx](frontend/src/pages/TaskList.tsx)
 
 ## 改动时优先核查
 
-- 任务冻结检查项与规程引用，历史任务沿既有路径读取。化学路线支持班次、周期、累计小时和条件触发。检查重放是否只保留一条记录并且不重复创建缺陷。
+- 任务冻结检查项与规程引用，历史任务沿既有路径读取。化学路线支持班次、周期、累计小时和条件触发；设备周期维护与检定提醒按周期与阶段幂等去重。检查重放是否只保留一条记录并且不重复创建缺陷。
 - 修改模型时检查 SQLite/PostgreSQL 升级及原有任务。改安全联动时同时查 plant-safety 接收端与重复交付回归。
 
 ## 局部回归
@@ -29,7 +30,7 @@
 
 ```bash
 cd backend
-python -m pytest -q tests/test_chemistry_trigger.py tests/test_clause_snapshot.py tests/test_record_replay.py
+python -m pytest -q tests/test_calibration_reminders.py tests/test_chemistry_trigger.py tests/test_clause_snapshot.py tests/test_record_replay.py
 ```
 
 界面改动在 `frontend/` 运行 `npm ci && npm run build`。交接时保存实际 SHA、复跑结果与未覆盖边界。演示和验证使用虚构数据。

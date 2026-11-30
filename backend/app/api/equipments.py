@@ -1,6 +1,6 @@
 """设备台账 API"""
 import io
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -14,6 +14,15 @@ except ImportError:  # noqa: BLE001
     segno = None
 
 from app.api.deps import get_db, get_current_user, require_write
+from app.services.calibration import (
+    CalibrationPlanInput,
+    CalibrationRenewalInput,
+    CalibrationScanInput,
+    configure_plan,
+    list_calibration_statuses,
+    renew_plan,
+    scan_calibration_reminders,
+)
 from app.models.equipment import Equipment, EquipmentSystem, Criticality, EquipmentStatus
 from app.models.defect import Defect, DefectStatus
 from app.models.task import InspectionRecord, PointStatus
@@ -76,6 +85,51 @@ def create_equipment(payload: EquipmentCreate, db: Session = Depends(get_db), _:
     db.commit()
     db.refresh(eq)
     return api_response(message="设备已登记", data=_to_dict(eq))
+
+
+@router.get("/calibration-status")
+def get_calibration_status(
+    as_of: Optional[date] = Query(None),
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    items = list_calibration_statuses(db, as_of)
+    return api_response(data={"items": items, "total": len(items)})
+
+
+@router.post("/calibration-scan")
+def post_calibration_scan(
+    payload: CalibrationScanInput = CalibrationScanInput(),
+    db: Session = Depends(get_db),
+    current: User = Depends(require_write),
+):
+    result = scan_calibration_reminders(db, payload.as_of, current.username)
+    db.commit()
+    return api_response(message="周期维护与检定提醒扫描完成", data=result)
+
+
+@router.put("/{eid}/calibration-plan")
+def put_calibration_plan(
+    eid: int,
+    payload: CalibrationPlanInput,
+    db: Session = Depends(get_db),
+    current: User = Depends(require_write),
+):
+    result = configure_plan(db, eid, payload, current.username)
+    db.commit()
+    return api_response(message="周期维护/检定计划已保存", data=result)
+
+
+@router.post("/{eid}/calibration-renewals")
+def post_calibration_renewal(
+    eid: int,
+    payload: CalibrationRenewalInput,
+    db: Session = Depends(get_db),
+    current: User = Depends(require_write),
+):
+    result = renew_plan(db, eid, payload, current.username)
+    db.commit()
+    return api_response(message="周期维护/检定续期已记录", data=result)
 
 
 @router.get("/{eid}/qr.svg")
