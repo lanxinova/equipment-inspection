@@ -180,6 +180,15 @@ def auto_generate_purchase_requests(db: Session) -> dict:
             "total": len(result["created"]), "skipped": result["skipped"]}
 
 
+@_with_db
+def sweep_calibration_reminders(db: Session) -> dict:
+    """扫描设备周期维护与计量检定临期/到期提醒，同周期同阶段自动去重。"""
+    from app.services.calibration import scan_calibration_reminders
+    result = scan_calibration_reminders(db, None, "scheduler")
+    db.commit()
+    return result
+
+
 def start_scheduler() -> None:
     global _scheduler
     if not settings.SCHEDULER_ENABLED:
@@ -213,8 +222,13 @@ def start_scheduler() -> None:
         hours=settings.SCHEDULER_PR_AUTO_HOURS,
         id="auto_generate_purchase_requests", replace_existing=True,
     )
+    _scheduler.add_job(
+        sweep_calibration_reminders, "interval",
+        hours=settings.SCHEDULER_PR_AUTO_HOURS,
+        id="sweep_calibration_reminders", replace_existing=True,
+    )
     _scheduler.start()
-    logger.info("[scheduler] 已启动，注册 5 个 job")
+    logger.info("[scheduler] 已启动，注册 6 个 job")
 
 
 def shutdown_scheduler() -> None:
@@ -248,6 +262,7 @@ _JOBS = {
     "auto_generate_tasks": auto_generate_tasks,
     "retry_safety_sync": retry_safety_sync,
     "auto_generate_purchase_requests": auto_generate_purchase_requests,
+    "sweep_calibration_reminders": sweep_calibration_reminders,
 }
 
 

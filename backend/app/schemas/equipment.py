@@ -42,6 +42,8 @@ class EquipmentResponse(BaseModel):
     status: EquipmentStatus
     qr_code: Optional[str]
     health_score: int
+    calibration_plan: Optional[dict] = None
+    calibration_state: Optional[dict] = None
     notes: Optional[str]
     created_at: datetime
     updated_at: datetime

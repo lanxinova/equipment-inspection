@@ -1,7 +1,7 @@
 """设备台账模型"""
 import enum
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, Enum, DateTime, Text, Date
+from sqlalchemy import Column, Integer, String, Enum, DateTime, Text, Date, JSON
 from sqlalchemy.orm import relationship
 from app.database import Base
 
@@ -48,6 +48,8 @@ class Equipment(Base):
     qr_code = Column(String(200), nullable=True, comment="二维码内容（设备唯一标识）")
 
     health_score = Column(Integer, default=100, comment="健康度评分 0-100")
+    calibration_plan = Column(JSON, nullable=True, comment="周期维护或检定校准计划")
+    calibration_state = Column(JSON, nullable=True, comment="检定或维护提醒去重与续期状态")
 
     notes = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
