@@ -1,12 +1,33 @@
 """路线 / 测点 schemas"""
 from datetime import datetime
-from typing import Optional, List, Any
-from pydantic import BaseModel, ConfigDict
+from typing import Annotated, Optional, List, Any
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.models.route import RouteFrequency
 
 
+Nonblank = Annotated[str, StringConstraints(pattern=r"\S")]
+
+
+class ClauseCitation(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    document_id: Nonblank
+    version: Nonblank
+    clause_id: Nonblank
+    page: int = Field(ge=1)
+    text: Nonblank
+
+
+class PointUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    citation: Optional[ClauseCitation] = None
+    standard: Optional[str] = None
+    check_items: List[dict] = Field(default_factory=list)
+
+
 class PointCreate(BaseModel):
+    citation: Optional[ClauseCitation] = None
     equipment_id: int
     sequence: int = 1
     check_items: List[dict]   # [{name, type, unit?, min?, max?, options?}]
@@ -15,6 +36,7 @@ class PointCreate(BaseModel):
 
 
 class PointResponse(BaseModel):
+    citation: Optional[ClauseCitation] = None
     id: int
     point_no: str
     route_id: int

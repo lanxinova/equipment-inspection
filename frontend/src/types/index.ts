@@ -1,3 +1,4 @@
+import type { ClauseCitation } from '../utils/citation'
 // 公共类型
 export interface ApiResponse<T> {
   code: number
@@ -41,6 +42,7 @@ export interface Equipment {
 export type RouteFrequency = 'SHIFT' | 'DAILY' | 'WEEKLY' | 'MONTHLY'
 
 export interface InspectionPoint {
+  citation?: ClauseCitation | null
   id: number
   point_no: string
   route_id: number

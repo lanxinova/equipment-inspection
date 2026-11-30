@@ -1,3 +1,4 @@
+import ClauseReference from '../components/ClauseReference'
 import { useEffect, useState } from 'react'
 import {
   Card, Table, Tag, Button, Space, Select, Drawer, List, Modal,
@@ -132,7 +133,7 @@ export default function TaskList() {
                 >
                   <List.Item.Meta
                     title={<Space><Tag>{p.point_no}</Tag>#{p.sequence} {p.equipment_name}<Text type="secondary">{p.equipment_code}</Text></Space>}
-                    description={<>检查：{(p.check_items || []).map((c: any) => c.name).join('、')}{p.standard ? ` ｜ 标准：${p.standard}` : ''}</>}
+                    description={<>检查：{(p.check_items || []).map((c: any) => c.name).join('、')}{p.standard ? ` ｜ 标准：${p.standard}` : ''}<ClauseReference citation={p.citation} /></>}
                   />
                 </List.Item>
               )}
@@ -150,7 +151,7 @@ export default function TaskList() {
                       {r.point_no} · {r.equipment_name}
                       {r.defect_id && <Tag color="red">已建缺陷</Tag>}
                     </Space>}
-                    description={<>{r.finding || '正常'} ｜ {dayjs(r.recorded_at).format('MM-DD HH:mm')} by {r.recorded_by}</>}
+                    description={<>{r.finding || '正常'} ｜ {dayjs(r.recorded_at).format('MM-DD HH:mm')} by {r.recorded_by}<ClauseReference citation={r.citation} /></>}
                   />
                 </List.Item>
               )}

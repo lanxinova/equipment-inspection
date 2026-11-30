@@ -1,3 +1,4 @@
+import type { ClauseCitation } from '../utils/citation'
 import axios from 'axios'
 import type {
   ApiResponse, PaginatedResponse,
@@ -70,6 +71,8 @@ export const routeApi = {
   update: (id: number, data: Partial<InspectionRoute>) => api.put<unknown, ApiResponse<InspectionRoute>>(`/routes/${id}`, data),
   addPoint: (rid: number, data: { equipment_id: number; sequence: number; check_items: any[]; standard?: string }) =>
     api.post<unknown, ApiResponse<InspectionPoint>>(`/routes/${rid}/points`, data),
+  bindCitation: (pid: number, citation: ClauseCitation) =>
+    api.put<unknown, ApiResponse<InspectionPoint>>(`/routes/points/${pid}`, { citation }),
   deletePoint: (pid: number) => api.delete<unknown, ApiResponse<null>>(`/routes/points/${pid}`),
 }
 

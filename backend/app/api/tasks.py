@@ -11,6 +11,7 @@ from app.api.deps import get_db, get_current_user, require_inspector, require_wr
 from app.config import settings
 from app.models.equipment import Equipment, Criticality, EquipmentStatus
 from app.models.route import InspectionRoute, InspectionPoint
+from app.services.inspection_points import point_definition, snapshot_points, task_points
 from app.models.task import InspectionTask, TaskStatus, InspectionRecord, PointStatus
 from app.models.defect import Defect, DefectSource, DefectSeverity, DefectStatus
 from app.models.user import User
@@ -28,16 +29,17 @@ def _task_to_dict(t: InspectionTask) -> dict:
     if t.route:
         data["route_name"] = t.route.name
     data["record_count"] = len(t.records or [])
-    data["total_points"] = len(t.route.points or []) if t.route else 0
+    data["has_point_snapshot"] = t.point_snapshot is not None
+    data["total_points"] = len(t.point_snapshot if t.point_snapshot is not None else t.route.points)
     return data
 
 
-def _record_to_dict(r: InspectionRecord) -> dict:
+def _record_to_dict(r: InspectionRecord, definition: dict | None = None) -> dict:
     data = RecordResponse.model_validate(r).model_dump(mode="json")
-    if r.point:
-        data["point_no"] = r.point.point_no
-        if r.point.equipment:
-            data["equipment_name"] = r.point.equipment.name
+    if definition is None and r.point:
+        definition = point_definition(r.point, include_citation=False)
+    if definition:
+        data.update({key: value for key, value in definition.items() if key != "id"})
     return data
 
 
@@ -103,6 +105,7 @@ def generate_task(payload: TaskGenerate, db: Session = Depends(get_db), _: User 
     task = InspectionTask(
         task_no=generate_task_no(next_seq),
         route_id=r.id,
+        point_snapshot=snapshot_points(r),
         scheduled_at=payload.scheduled_at,
         assigned_to=payload.assigned_to,
         status=TaskStatus.PENDING,
@@ -127,18 +130,10 @@ def get_task(tid: int, db: Session = Depends(get_db), _: User = Depends(get_curr
     if not t:
         raise HTTPException(404, "任务不存在")
     data = _task_to_dict(t)
-    data["records"] = [_record_to_dict(r) for r in (t.records or [])]
-    data["pending_points"] = [
-        {
-            "id": p.id, "point_no": p.point_no, "sequence": p.sequence,
-            "check_items": p.check_items, "standard": p.standard,
-            "equipment_id": p.equipment_id,
-            "equipment_name": p.equipment.name if p.equipment else None,
-            "equipment_code": p.equipment.code if p.equipment else None,
-        }
-        for p in (t.route.points if t.route else [])
-        if not any(r.point_id == p.id for r in (t.records or []))
-    ]
+    definitions = {p["id"]: p for p in task_points(db, t)}
+    data["records"] = [_record_to_dict(r, definitions.get(r.point_id)) for r in t.records]
+    completed_ids = {r.point_id for r in t.records}
+    data["pending_points"] = [p for pid, p in definitions.items() if pid not in completed_ids]
     return api_response(data=data)
 
 
@@ -170,6 +165,8 @@ def submit_record(
     t = db.query(InspectionTask).filter(InspectionTask.id == tid).first()
     if not t:
         raise HTTPException(404, "任务不存在")
+    points = task_points(db, t)
+    definition = next((p for p in points if p["id"] == payload.point_id), None)
     existing = db.query(InspectionRecord).filter(
         InspectionRecord.task_id == tid, InspectionRecord.point_id == payload.point_id,
     ).first()
@@ -180,19 +177,13 @@ def submit_record(
         ) and json.dumps(existing.readings, sort_keys=True) == json.dumps(payload.readings, sort_keys=True)
         if not identical:
             raise HTTPException(409, "该测点已有其他内容或人员的记录，请核对；原记录未被覆盖")
-        data = _record_to_dict(existing)
+        data = _record_to_dict(existing, definition)
         db.rollback()  # 只读重放，释放写锁，不重新触发业务副作用。
         return api_response(message="已确认此前录入的记录", data=data)
     if t.status not in (TaskStatus.PENDING, TaskStatus.IN_PROGRESS):
         raise HTTPException(400, f"任务状态 {t.status.value}，不可录入")
 
-    point = (
-        db.query(InspectionPoint)
-        .options(joinedload(InspectionPoint.equipment))
-        .filter(InspectionPoint.id == payload.point_id, InspectionPoint.route_id == t.route_id)
-        .first()
-    )
-    if not point:
+    if definition is None:
         raise HTTPException(400, "测点不属于本任务路线")
     # 任务变为进行中
     if t.status == TaskStatus.PENDING:
@@ -214,7 +205,7 @@ def submit_record(
 
     # 异常 → 自动生成缺陷
     if payload.status in (PointStatus.ABNORMAL, PointStatus.SEVERE):
-        eq = lock_equipment(db, point.equipment_id)
+        eq = lock_equipment(db, definition["equipment_id"])
         if not eq:
             raise HTTPException(404, "设备不存在")
         severity = _decide_severity(eq, payload.status)
@@ -251,7 +242,7 @@ def submit_record(
         _critical_sync_target = None
 
     # 路线全部录完 → 任务完成
-    total_points = len(t.route.points or [])
+    total_points = len(points)
     recorded = db.query(func.count(InspectionRecord.id)).filter(InspectionRecord.task_id == tid).scalar() or 0
     if recorded >= total_points:
         t.status = TaskStatus.COMPLETED
@@ -266,7 +257,7 @@ def submit_record(
         else:
             emit_safety_failed(_critical_sync_target.defect_no, _critical_sync_target.safety_sync_error)
     db.refresh(record)
-    return api_response(message="已录入", data=_record_to_dict(record))
+    return api_response(message="已录入", data=_record_to_dict(record, definition))
 
 
 @router.post("/sweep-missed")
