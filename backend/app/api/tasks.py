@@ -130,7 +130,7 @@ def get_task(tid: int, db: Session = Depends(get_db), _: User = Depends(get_curr
     if not t:
         raise HTTPException(404, "任务不存在")
     data = _task_to_dict(t)
-    definitions = {p["id"]: p for p in task_points(t)}
+    definitions = {p["id"]: p for p in task_points(db, t)}
     data["records"] = [_record_to_dict(r, definitions.get(r.point_id)) for r in t.records]
     completed_ids = {r.point_id for r in t.records}
     data["pending_points"] = [p for pid, p in definitions.items() if pid not in completed_ids]
@@ -165,7 +165,7 @@ def submit_record(
     t = db.query(InspectionTask).filter(InspectionTask.id == tid).first()
     if not t:
         raise HTTPException(404, "任务不存在")
-    points = task_points(t)
+    points = task_points(db, t)
     definition = next((p for p in points if p["id"] == payload.point_id), None)
     existing = db.query(InspectionRecord).filter(
         InspectionRecord.task_id == tid, InspectionRecord.point_id == payload.point_id,
