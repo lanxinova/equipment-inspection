@@ -22,6 +22,7 @@ class InspectionTask(Base):
     task_no = Column(String(50), unique=True, index=True, nullable=False, comment="任务编号 TK-YYYYMMDD-NNNN")
     route_id = Column(Integer, ForeignKey("inspection_routes.id"), nullable=False, index=True)
 
+    trigger_snapshot = Column(JSON(none_as_null=True), nullable=True)
     point_snapshot = Column(JSON(none_as_null=True), nullable=True, comment="生成时封存的有序测点，旧任务为空")
     scheduled_at = Column(DateTime, nullable=False, index=True, comment="计划执行时间")
     started_at = Column(DateTime, nullable=True)

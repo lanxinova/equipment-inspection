@@ -2,8 +2,10 @@ import ClauseReference from '../components/ClauseReference'
 import { parseCitation } from '../utils/citation'
 import { useAuthStore, canWrite } from '../stores/auth'
 import { useEffect, useState } from 'react'
-import { Card, Table, Tag, Button, Space, Drawer, List, Typography, Modal, Input, message } from 'antd'
+import { Card, Table, Tag, Button, Space, Drawer, List, Typography, Modal, Input, InputNumber, DatePicker, message } from 'antd'
 import { NodeIndexOutlined, ReloadOutlined } from '@ant-design/icons'
+import dayjs from 'dayjs'
+import { ruleLabel } from '../utils/chemistry'
 import { routeApi } from '../api'
 import { InspectionRoute, InspectionPoint, SYSTEM_LABEL } from '../types'
 
@@ -24,6 +26,26 @@ export default function RouteList() {
   const writable = useAuthStore(s => canWrite(s.role))
   const [editingPoint, setEditingPoint] = useState<InspectionPoint | null>(null)
   const [reference, setReference] = useState('')
+  const [observationAt, setObservationAt] = useState<dayjs.Dayjs | null>(null)
+  const [value, setValue] = useState<number | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const rule = detail?.chemistry_rule
+  const needsValue = rule?.kind === 'RUNTIME' || rule?.kind === 'CONDITION'
+
+  const saveObservation = async () => {
+    if (!detail || !observationAt || submitting || (needsValue && value === null)) return
+    setSubmitting(true)
+    try {
+      const result = await routeApi.observe(detail.id, observationAt.toISOString(), needsValue ? value! : undefined)
+      message.success(result.data.task_id ? `对应点检任务 #${result.data.task_id}` : '已核对，本次无需新任务')
+      setObservationAt(null)
+    } catch (err: any) {
+      message.error(typeof err?.detail === 'string' ? err.detail : '提交失败，请核对观测值和时间')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -59,6 +81,8 @@ export default function RouteList() {
 
   const openDetail = async (id: number) => {
     const res = await routeApi.get(id)
+    setValue(null)
+    setObservationAt(null)
     setDetail(res.data)
     setDrawerOpen(true)
   }
@@ -77,7 +101,7 @@ export default function RouteList() {
           { title: '主要系统', dataIndex: 'equipment_system', width: 110,
             render: (v) => v ? (SYSTEM_LABEL[v as keyof typeof SYSTEM_LABEL] || v) : '-' },
           { title: '频率', dataIndex: 'frequency', width: 90,
-            render: (v) => <Tag color="blue">{FREQ_LABEL[v] || v}</Tag> },
+            render: (v, row: InspectionRoute) => <Tag color="blue">{row.chemistry_rule ? ruleLabel(row.chemistry_rule) : FREQ_LABEL[v] || v}</Tag> },
           { title: '测点数', dataIndex: 'point_count', width: 90 },
           { title: '预计耗时', dataIndex: 'estimated_duration', width: 110, render: (v) => `${v} 分钟` },
           { title: '启用', dataIndex: 'is_active', width: 70,
@@ -97,8 +121,15 @@ export default function RouteList() {
           <>
             <Paragraph type="secondary">
               {detail.equipment_system && <>{SYSTEM_LABEL[detail.equipment_system as keyof typeof SYSTEM_LABEL] || detail.equipment_system} · </>}
-              {FREQ_LABEL[detail.frequency]} · 预计 {detail.estimated_duration} 分钟
+              {rule ? ruleLabel(rule) : FREQ_LABEL[detail.frequency]} · 预计 {detail.estimated_duration} 分钟
             </Paragraph>
+            {rule && writable && detail.is_active && <Space wrap style={{ marginBottom: 12 }}>
+              <DatePicker showTime value={observationAt} onChange={setObservationAt} placeholder="离线观测时间" />
+              {needsValue && <InputNumber aria-label="观测值" placeholder={rule.kind === 'RUNTIME' ? '累计小时' : rule.unit}
+                value={value} onChange={setValue} />}
+              <Button loading={submitting} disabled={!observationAt || (needsValue && value === null)}
+                onClick={saveObservation}>核对触发条件</Button>
+            </Space>}
             <List
               dataSource={detail.points || []}
               renderItem={(p: InspectionPoint) => (

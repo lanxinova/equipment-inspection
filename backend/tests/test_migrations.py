@@ -6,7 +6,8 @@ from app.main import app  # register the current ORM, independently of frozen mi
 
 
 class MigrationChecks:
-    def test_previous_tasks_remain_unversioned_after_snapshot_upgrade(self, migration_engine):
+    @pytest.mark.parametrize("previous_revision", ["0004_reliability_state", "0005_clause_snapshots"])
+    def test_previous_tasks_remain_unversioned_after_snapshot_upgrade(self, migration_engine, previous_revision):
         from alembic import command
         from alembic.config import Config
         from app.migrate import ROOT, upgrade_database
@@ -15,14 +16,14 @@ class MigrationChecks:
         with engine.begin() as conn:
             config = Config(str(ROOT / 'alembic.ini'))
             config.attributes.update(connection=conn, preflight_passed=True)
-            command.upgrade(config, '0004_reliability_state')
+            command.upgrade(config, previous_revision)
             conn.execute(text("INSERT INTO inspection_routes (id, route_no, name, frequency, is_active) "
                               "VALUES (1, 'DEMO', 'demo', 'DAILY', true)"))
             conn.execute(text("INSERT INTO inspection_tasks (task_no, route_id, scheduled_at, status) "
                               "VALUES ('HISTORY', 1, CURRENT_TIMESTAMP, 'PENDING')"))
-        assert upgrade_database(engine) == '0005_clause_snapshots'
+        assert upgrade_database(engine) == '0006_chemistry_triggers'
         with engine.connect() as conn:
-            assert conn.execute(text('SELECT task_no, point_snapshot FROM inspection_tasks')).one() == ('HISTORY', None)
+            assert conn.execute(text('SELECT task_no, point_snapshot, trigger_snapshot FROM inspection_tasks')).one() == ('HISTORY', None, None)
 
     def test_previous_receipt_head_upgrades_reliability_state_atomically(self, migration_engine):
         from alembic import command
@@ -35,9 +36,9 @@ class MigrationChecks:
             command.upgrade(config, '0003_purchase_receipts')
             conn.execute(text("INSERT INTO users (username, hashed_password, role, is_active) "
                               "VALUES ('reliability-previous', 'preserved', 'ADMIN', true)"))
-        assert upgrade_database(engine) == '0005_clause_snapshots'
+        assert upgrade_database(engine) == '0006_chemistry_triggers'
         assert {'purchase_number_sequences', 'safety_outbox'} <= set(inspect(engine).get_table_names())
-        assert upgrade_database(engine) == '0005_clause_snapshots'
+        assert upgrade_database(engine) == '0006_chemistry_triggers'
         with engine.connect() as conn:
             assert conn.scalar(text('SELECT hashed_password FROM users')) == 'preserved'
 
@@ -63,7 +64,7 @@ class MigrationChecks:
         self.previous_receipt_database(engine)
         upgrade_database(engine)
         assert 'purchase_receipts' in inspect(engine).get_table_names()
-        assert check_database(engine) == '0005_clause_snapshots'
+        assert check_database(engine) == '0006_chemistry_triggers'
         upgrade_database(engine)
         with engine.connect() as conn:
             assert conn.scalar(text('SELECT hashed_password FROM users')) == 'preserved'
@@ -116,7 +117,7 @@ class MigrationChecks:
                 operation(engine)
         assert 'purchase_receipts' not in inspect(engine).get_table_names()
         with engine.connect() as conn:
-            assert conn.scalar(text('SELECT version_num FROM alembic_version')) == '0005_clause_snapshots'
+            assert conn.scalar(text('SELECT version_num FROM alembic_version')) == '0006_chemistry_triggers'
 
     def test_failed_ddl_rolls_back_known_additions_and_version(self, migration_engine):
         from app.migrate import upgrade_database

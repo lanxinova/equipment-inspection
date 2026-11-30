@@ -3,6 +3,7 @@ from datetime import datetime
 from typing import Annotated, Optional, List, Any
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from app.schemas.chemistry import ChemistryRule
 from app.models.route import RouteFrequency
 
 
@@ -52,6 +53,7 @@ class PointResponse(BaseModel):
 
 
 class RouteCreate(BaseModel):
+    chemistry_rule: ChemistryRule | None = None
     name: str
     equipment_system: Optional[str] = None
     frequency: RouteFrequency = RouteFrequency.DAILY
@@ -70,6 +72,7 @@ class RouteUpdate(BaseModel):
 
 
 class RouteResponse(BaseModel):
+    chemistry_rule: ChemistryRule | None = None
     id: int
     route_no: str
     name: str

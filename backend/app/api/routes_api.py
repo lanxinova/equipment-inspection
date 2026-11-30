@@ -10,6 +10,8 @@ from app.api.deps import get_db, get_current_user, require_write
 from app.models.equipment import Equipment
 from app.models.route import InspectionRoute, InspectionPoint
 from app.models.user import User
+from app.schemas.chemistry import ChemistryObservation
+from app.services.chemistry import evaluate_trigger
 from app.schemas.route import RouteCreate, RouteUpdate, RouteResponse, PointCreate, PointResponse, PointUpdate
 from app.utils.audit import log
 from app.utils.helpers import api_response, paginate_response, generate_route_no, generate_point_no
@@ -68,6 +70,7 @@ def create_route(payload: RouteCreate, db: Session = Depends(get_db), actor: Use
         name=payload.name,
         equipment_system=payload.equipment_system,
         frequency=payload.frequency,
+        chemistry_rule=payload.chemistry_rule.model_dump(mode="json") if payload.chemistry_rule else None,
         estimated_duration=payload.estimated_duration,
         notes=payload.notes,
     )
@@ -162,3 +165,11 @@ def delete_point(pid: int, db: Session = Depends(get_db), actor: User = Depends(
         target_id=p.id, target_no=p.point_no)
     db.commit()
     return api_response(message="已删除")
+
+
+@router.post("/{rid}/chemistry-observations")
+def record_chemistry_observation(rid: int, payload: ChemistryObservation, db: Session = Depends(get_db),
+                                 actor: User = Depends(require_write)):
+    task_id, _ = evaluate_trigger(db, rid, payload.observed_at, payload.value, actor.username)
+    db.commit()
+    return api_response(data={"task_id": task_id})

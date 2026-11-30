@@ -9,10 +9,11 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from apscheduler.schedulers.background import BackgroundScheduler
+from fastapi import HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -20,6 +21,7 @@ from app.config import settings
 from app.database import SessionLocal
 from app.models.defect import Defect, DefectStatus
 from app.models.route import InspectionRoute, RouteFrequency
+from app.services.chemistry import evaluate_trigger
 from app.services.inspection_points import snapshot_points
 from app.models.task import InspectionTask, TaskStatus
 from app.models.spare_part import SparePart
@@ -114,7 +116,18 @@ def auto_generate_tasks(db: Session) -> dict:
     now = datetime.utcnow()
     routes = db.query(InspectionRoute).filter(InspectionRoute.is_active.is_(True)).all()
     created: list[str] = []
-    for r in routes:
+    for r in sorted(routes, key=lambda route: route.id):
+        if r.chemistry_rule:
+            if r.chemistry_rule["kind"] in ("SHIFT", "PERIOD") and r.points:
+                try:
+                    tid, generated = evaluate_trigger(db, r.id, now.replace(tzinfo=timezone.utc), None, "scheduler")
+                except HTTPException as exc:
+                    if exc.status_code in (404, 409):
+                        continue  # 路线/测点可能在扫描和加锁之间已停用
+                    raise
+                if generated:
+                    created.append(db.get(InspectionTask, tid).task_no)
+            continue
         interval = _FREQ_INTERVAL.get(r.frequency, timedelta(days=1))
         last = (
             db.query(InspectionTask)
