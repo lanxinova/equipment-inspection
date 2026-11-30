@@ -3,7 +3,7 @@ import axios from 'axios'
 import type {
   ApiResponse, PaginatedResponse,
   Equipment, EquipmentSystem, Criticality, EquipmentStatus,
-  InspectionRoute, InspectionPoint, RouteFrequency,
+  InspectionRoute, InspectionPoint, RouteFrequency, ChemistryRule,
   InspectionTask, TaskStatus, PointStatus,
   Defect, DefectSeverity, DefectSource, DefectStatus,
   DashboardOverview, DefectTrendItem, SystemDistItem, TopFaultyItem, HealthRankItem,
@@ -65,12 +65,14 @@ export const equipmentApi = {
 export const routeApi = {
   list: (params?: { page?: number; page_size?: number; is_active?: boolean }) =>
     api.get<unknown, ApiResponse<PaginatedResponse<InspectionRoute>>>('/routes', { params }),
-  create: (data: { name: string; equipment_system?: string; frequency: RouteFrequency; estimated_duration?: number; notes?: string; points: Array<{ equipment_id: number; sequence: number; check_items: any[]; standard?: string }> }) =>
+  create: (data: { name: string; equipment_system?: string; chemistry_rule?: ChemistryRule; frequency: RouteFrequency; estimated_duration?: number; notes?: string; points: Array<{ equipment_id: number; sequence: number; check_items: any[]; standard?: string }> }) =>
     api.post<unknown, ApiResponse<InspectionRoute>>('/routes', data),
   get: (id: number) => api.get<unknown, ApiResponse<InspectionRoute>>(`/routes/${id}`),
   update: (id: number, data: Partial<InspectionRoute>) => api.put<unknown, ApiResponse<InspectionRoute>>(`/routes/${id}`, data),
   addPoint: (rid: number, data: { equipment_id: number; sequence: number; check_items: any[]; standard?: string }) =>
     api.post<unknown, ApiResponse<InspectionPoint>>(`/routes/${rid}/points`, data),
+  observe: (id: number, observed_at: string, value?: number) =>
+    api.post<unknown, ApiResponse<{ task_id: number | null }>>(`/routes/${id}/chemistry-observations`, { observed_at, value }),
   bindCitation: (pid: number, citation: ClauseCitation) =>
     api.put<unknown, ApiResponse<InspectionPoint>>(`/routes/points/${pid}`, { citation }),
   deletePoint: (pid: number) => api.delete<unknown, ApiResponse<null>>(`/routes/points/${pid}`),

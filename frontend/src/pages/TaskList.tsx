@@ -1,3 +1,4 @@
+import { ruleLabel } from '../utils/chemistry'
 import ClauseReference from '../components/ClauseReference'
 import { useEffect, useState } from 'react'
 import {
@@ -122,6 +123,12 @@ export default function TaskList() {
                 <Button type="primary" size="small" onClick={startTask}>开始执行</Button>
               )}
             </Space>
+            {detail.trigger_snapshot && <Typography.Paragraph>
+              触发依据：{ruleLabel(detail.trigger_snapshot.rule)} ·
+              {dayjs(detail.trigger_snapshot.observed_at).format('YYYY-MM-DD HH:mm:ss Z')} ·
+              {detail.trigger_snapshot.actor}
+              {detail.trigger_snapshot.value != null && ` · 读数 ${detail.trigger_snapshot.value}`}
+            </Typography.Paragraph>}
             <Typography.Title level={5}>待执行测点（{(detail.pending_points || []).length}）</Typography.Title>
             <List
               dataSource={detail.pending_points || []}

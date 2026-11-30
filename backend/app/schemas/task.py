@@ -13,6 +13,7 @@ class TaskGenerate(BaseModel):
 
 
 class TaskResponse(BaseModel):
+    trigger_snapshot: dict | None = None
     id: int
     task_no: str
     route_id: int

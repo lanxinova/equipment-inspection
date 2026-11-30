@@ -21,6 +21,8 @@ class InspectionRoute(Base):
     route_no = Column(String(50), unique=True, index=True, nullable=False, comment="路线编号 RT-NNN")
     name = Column(String(100), nullable=False, comment="路线名称（如：1#机组锅炉一班巡检）")
     equipment_system = Column(String(50), nullable=True, comment="主要覆盖系统")
+    chemistry_rule = Column(JSON(none_as_null=True), nullable=True)
+    chemistry_state = Column(JSON(none_as_null=True), nullable=True)
     frequency = Column(Enum(RouteFrequency), default=RouteFrequency.DAILY, nullable=False, comment="计划频率")
     estimated_duration = Column(Integer, default=60, comment="预计耗时（分钟）")
 

@@ -56,7 +56,14 @@ export interface InspectionPoint {
   created_at: string
 }
 
+export type ChemistryRule =
+  | { kind: 'SHIFT'; anchor: string }
+  | { kind: 'PERIOD'; anchor: string; interval_hours: number }
+  | { kind: 'RUNTIME'; interval_hours: number }
+  | { kind: 'CONDITION'; metric: string; unit: string; threshold: number }
+
 export interface InspectionRoute {
+  chemistry_rule?: ChemistryRule | null
   id: number
   route_no: string
   name: string
