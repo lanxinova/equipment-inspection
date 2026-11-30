@@ -1,5 +1,8 @@
+import ClauseReference from '../components/ClauseReference'
+import { parseCitation } from '../utils/citation'
+import { useAuthStore, canWrite } from '../stores/auth'
 import { useEffect, useState } from 'react'
-import { Card, Table, Tag, Button, Space, Drawer, List, Typography } from 'antd'
+import { Card, Table, Tag, Button, Space, Drawer, List, Typography, Modal, Input, message } from 'antd'
 import { NodeIndexOutlined, ReloadOutlined } from '@ant-design/icons'
 import { routeApi } from '../api'
 import { InspectionRoute, InspectionPoint, SYSTEM_LABEL } from '../types'
@@ -17,6 +20,34 @@ export default function RouteList() {
   const [loading, setLoading] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [detail, setDetail] = useState<InspectionRoute | null>(null)
+
+  const writable = useAuthStore(s => canWrite(s.role))
+  const [editingPoint, setEditingPoint] = useState<InspectionPoint | null>(null)
+  const [reference, setReference] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  const saveCitation = async () => {
+    if (!detail || !editingPoint || saving) return
+    let citation
+    try {
+      citation = parseCitation(reference)
+    } catch {
+      setError('请粘贴 askdoc 导出的完整条款 JSON，包含文档、版本、条款、页码和原文。')
+      return
+    }
+    setSaving(true)
+    try {
+      await routeApi.bindCitation(editingPoint.id, citation)
+      setEditingPoint(null)
+      message.success('已更新测点条款')
+      await openDetail(detail.id)
+    } catch {
+      message.error('请刷新路线详情，核对条款保存结果')
+    } finally {
+      setSaving(false)
+    }
+  }
 
   const load = () => {
     setLoading(true)
@@ -77,6 +108,12 @@ export default function RouteList() {
                     description={
                       <>
                         <div>检查项：{(p.check_items || []).map(c => `${c.name}${c.unit ? `(${c.unit})` : ''}`).join('、')}</div>
+                        <ClauseReference citation={p.citation} />
+                        {writable && <Button size="small" onClick={() => {
+                          setEditingPoint(p)
+                          setReference(p.citation ? JSON.stringify(p.citation, null, 2) : '')
+                          setError('')
+                        }}>绑定规程条款</Button>}
                         {p.standard && <div style={{ color: '#888' }}>标准：{p.standard}</div>}
                       </>
                     }
@@ -87,6 +124,13 @@ export default function RouteList() {
           </>
         )}
       </Drawer>
+      <Modal title="绑定规程条款" open={!!editingPoint} onOk={saveCitation}
+        confirmLoading={saving} onCancel={() => setEditingPoint(null)}>
+        <label htmlFor="citation-json">askdoc 条款 JSON</label>
+        <Input.TextArea id="citation-json" value={reference} rows={7}
+          onChange={event => { setReference(event.target.value); setError('') }} />
+        {error && <Text type="danger" role="alert">{error}</Text>}
+      </Modal>
     </Card>
   )
 }

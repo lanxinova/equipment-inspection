@@ -33,7 +33,8 @@ class InspectionRoute(Base):
         "InspectionPoint",
         back_populates="route",
         cascade="all, delete-orphan",
-        order_by="InspectionPoint.sequence",
+        order_by="(InspectionPoint.sequence, InspectionPoint.id)",
+        primaryjoin="and_(InspectionRoute.id == InspectionPoint.route_id, InspectionPoint.retired_at.is_(None))",
     )
 
 
@@ -48,6 +49,8 @@ class InspectionPoint(Base):
 
     sequence = Column(Integer, default=1, nullable=False, comment="路线内顺序")
     check_items = Column(JSON, nullable=False, comment="检查项数组：[{name,type:NUM/BOOL/SELECT,unit?,min?,max?,options?}]")
+    citation = Column(JSON(none_as_null=True), nullable=True, comment="规程版本及条款原文")
+    retired_at = Column(DateTime, nullable=True, comment="从后续路线模板移除的时间")
     standard = Column(Text, nullable=True, comment="检查标准/合格判据")
     notes = Column(Text, nullable=True)
 

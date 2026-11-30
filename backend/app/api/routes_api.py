@@ -1,4 +1,5 @@
 """点检路线 API"""
+from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -9,7 +10,8 @@ from app.api.deps import get_db, get_current_user, require_write
 from app.models.equipment import Equipment
 from app.models.route import InspectionRoute, InspectionPoint
 from app.models.user import User
-from app.schemas.route import RouteCreate, RouteUpdate, RouteResponse, PointCreate, PointResponse
+from app.schemas.route import RouteCreate, RouteUpdate, RouteResponse, PointCreate, PointResponse, PointUpdate
+from app.utils.audit import log
 from app.utils.helpers import api_response, paginate_response, generate_route_no, generate_point_no
 
 router = APIRouter(prefix="/api/routes", tags=["点检路线"])
@@ -21,6 +23,17 @@ def _point_to_dict(p: InspectionPoint) -> dict:
         data["equipment_name"] = p.equipment.name
         data["equipment_code"] = p.equipment.code
     return data
+
+
+def _audit_citation(db, actor, point, before):
+    if before == point.citation:
+        return
+    def reference(citation):
+        return {k: v for k, v in citation.items() if k != "text"} if citation else None
+
+    log(db, actor=actor.username, action="point.citation", target_type="InspectionPoint",
+        target_id=point.id, target_no=point.point_no,
+        extra={"before": reference(before), "after": reference(point.citation)})
 
 
 def _route_to_dict(r: InspectionRoute, with_points: bool = False) -> dict:
@@ -48,7 +61,7 @@ def list_routes(
 
 
 @router.post("")
-def create_route(payload: RouteCreate, db: Session = Depends(get_db), _: User = Depends(require_write)):
+def create_route(payload: RouteCreate, db: Session = Depends(get_db), actor: User = Depends(require_write)):
     next_seq = (db.query(func.count(InspectionRoute.id)).scalar() or 0) + 1
     route = InspectionRoute(
         route_no=generate_route_no(next_seq),
@@ -68,13 +81,12 @@ def create_route(payload: RouteCreate, db: Session = Depends(get_db), _: User = 
         p = InspectionPoint(
             point_no=generate_point_no(point_seq_base + i),
             route_id=route.id,
-            equipment_id=pt.equipment_id,
-            sequence=pt.sequence,
-            check_items=pt.check_items,
-            standard=pt.standard,
-            notes=pt.notes,
+            **pt.model_dump(),
         )
         db.add(p)
+        if p.citation:
+            db.flush()
+            _audit_citation(db, actor, p, None)
     db.commit()
     db.refresh(route)
     return api_response(message="路线已创建", data=_route_to_dict(route, with_points=True))
@@ -106,7 +118,7 @@ def update_route(rid: int, payload: RouteUpdate, db: Session = Depends(get_db), 
 
 
 @router.post("/{rid}/points")
-def add_point(rid: int, payload: PointCreate, db: Session = Depends(get_db), _: User = Depends(require_write)):
+def add_point(rid: int, payload: PointCreate, db: Session = Depends(get_db), actor: User = Depends(require_write)):
     r = db.query(InspectionRoute).filter(InspectionRoute.id == rid).first()
     if not r:
         raise HTTPException(404, "路线不存在")
@@ -119,16 +131,34 @@ def add_point(rid: int, payload: PointCreate, db: Session = Depends(get_db), _: 
         **payload.model_dump(),
     )
     db.add(p)
+    if p.citation:
+        db.flush()
+        _audit_citation(db, actor, p, None)
     db.commit()
     db.refresh(p)
     return api_response(message="测点已添加", data=_point_to_dict(p))
 
 
+@router.put("/points/{pid}")
+def update_point(pid: int, payload: PointUpdate, db: Session = Depends(get_db), actor: User = Depends(require_write)):
+    point = db.query(InspectionPoint).filter_by(id=pid, retired_at=None).first()
+    if not point:
+        raise HTTPException(404, "测点不存在")
+    before = point.citation
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(point, field, value)
+    _audit_citation(db, actor, point, before)
+    db.commit()
+    return api_response(message="测点已更新", data=_point_to_dict(point))
+
+
 @router.delete("/points/{pid}")
-def delete_point(pid: int, db: Session = Depends(get_db), _: User = Depends(require_write)):
-    p = db.query(InspectionPoint).filter(InspectionPoint.id == pid).first()
+def delete_point(pid: int, db: Session = Depends(get_db), actor: User = Depends(require_write)):
+    p = db.query(InspectionPoint).filter_by(id=pid, retired_at=None).first()
     if not p:
         raise HTTPException(404, "测点不存在")
-    db.delete(p)
+    p.retired_at = datetime.utcnow()
+    log(db, actor=actor.username, action="point.retire", target_type="InspectionPoint",
+        target_id=p.id, target_no=p.point_no)
     db.commit()
     return api_response(message="已删除")

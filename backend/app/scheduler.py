@@ -20,6 +20,7 @@ from app.config import settings
 from app.database import SessionLocal
 from app.models.defect import Defect, DefectStatus
 from app.models.route import InspectionRoute, RouteFrequency
+from app.services.inspection_points import snapshot_points
 from app.models.task import InspectionTask, TaskStatus
 from app.models.spare_part import SparePart
 from app.models.purchase_request import PurchaseRequest, PRStatus, PRSource
@@ -140,6 +141,7 @@ def auto_generate_tasks(db: Session) -> dict:
         task = InspectionTask(
             task_no=generate_task_no(next_seq),
             route_id=r.id,
+            point_snapshot=snapshot_points(r),
             scheduled_at=next_scheduled,
             status=TaskStatus.PENDING,
         )

@@ -94,7 +94,8 @@ def describe_schema(connection):
     return result
 
 
-def validate_structure(connection, *, allow_legacy=False, require_receipts=True, require_reliability=True):
+def validate_structure(connection, *, allow_legacy=False, require_receipts=True, require_reliability=True,
+                       require_snapshots=True):
     dialect = connection.dialect.name
     if dialect not in ('sqlite', 'postgresql'):
         raise RuntimeError('Supported databases are SQLite and PostgreSQL')
@@ -103,6 +104,12 @@ def validate_structure(connection, *, allow_legacy=False, require_receipts=True,
         expected.update(json.loads((CONTRACTS / f'{dialect}-receipts.json').read_text(encoding='utf-8')))
     if require_reliability:
         expected.update(json.loads((CONTRACTS / f'{dialect}-reliability.json').read_text(encoding='utf-8')))
+    if require_snapshots:
+        nullable = {'enum': None, 'nullable': True, 'default': None}
+        expected['inspection_tasks']['columns']['point_snapshot'] = dict(nullable, type='JSON')
+        expected['inspection_points']['columns']['citation'] = dict(nullable, type='JSON')
+        expected['inspection_points']['columns']['retired_at'] = dict(
+            nullable, type='DATETIME' if dialect == 'sqlite' else 'TIMESTAMP')
     actual = describe_schema(connection)
     if allow_legacy and not actual:
         return 'empty'

@@ -12,6 +12,7 @@ from app.api.deps import hash_password
 from app.models.user import User, UserRole
 from app.models.equipment import Equipment, EquipmentSystem, Criticality, EquipmentStatus
 from app.models.route import InspectionRoute, InspectionPoint, RouteFrequency
+from app.services.inspection_points import snapshot_points
 from app.models.task import InspectionTask, InspectionRecord, TaskStatus, PointStatus
 from app.models.defect import Defect, DefectSource, DefectSeverity, DefectStatus
 from app.models.ticket import (
@@ -240,6 +241,7 @@ def seed_tasks_and_defects(db):
                 t = InspectionTask(
                     task_no=generate_task_no(task_idx),
                     route_id=r.id,
+                    point_snapshot=snapshot_points(r),
                     scheduled_at=scheduled,
                     assigned_to="inspector",
                     status=TaskStatus.PENDING,
