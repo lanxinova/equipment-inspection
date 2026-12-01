@@ -331,21 +331,118 @@ export interface EquipmentProfile {
   }>
 }
 
-// ---- v2.2 预测性维护 ----
+// ---- v2.2 预测性维护 & PP-070 概率校准 ----
+export type FailureType =
+  | 'MAJOR_OR_CRITICAL_DEFECT'
+  | 'CRITICAL_DEFECT_ONLY'
+  | 'ABNORMAL_INSPECTION_BURST'
+
 export interface PredictiveRiskItem {
   equipment_id: number
   code: string
   name: string
   equipment_system: string
   criticality: 'A' | 'B' | 'C'
+  status?: string
   health_score: number
   defects_90d: number
   critical_90d: number
   abnormal_records_90d: number
-  failure_probability: number   // 0-1
+  failure_probability: number   // 未校准启发式平滑值（0-1），非经校准故障概率
+  probability_mode?: string
+  is_calibrated_probability?: boolean
+  target_failure_mode?: FailureType | string
+  horizon_days?: number
   risk_score: number            // 综合分数
   risk_level: 'HIGH' | 'MEDIUM' | 'LOW'
   recommendation: string
+}
+
+export interface ReliabilityBin {
+  bin_range: [number, number]
+  count: number
+  mean_predicted_prob: number | null
+  empirical_failure_rate: number | null
+  abs_gap: number | null
+}
+
+export interface CalibrationMetricSummary {
+  brier_score: number
+  log_loss: number
+  ece: number
+  roc_auc: number | null
+  top_k_count: number
+  precision_at_top_k: number
+  recall_at_top_k: number | null
+  reliability_bins: ReliabilityBin[]
+  predicted_rate?: number
+  brier_skill_score_vs_prevalence?: number
+  brier_improvement_vs_heuristic?: number
+}
+
+export interface CalibrationReport {
+  failure_type: FailureType
+  failure_definition: string
+  horizon_days: number
+  lookback_days: number
+  validation_method: string
+  dataset_sha256: string
+  total_samples: number
+  cutoff_count?: number
+  equipment_count?: number
+  policy: {
+    min_total_samples: number
+    min_class_count_train: number
+    min_class_count_holdout: number
+    max_validated_ece: number
+  }
+  train_samples?: number
+  train_positives?: number
+  holdout_samples?: number
+  holdout_positives?: number
+  train_end_utc?: string
+  holdout_start_utc?: string
+  calibration_status:
+    | 'CALIBRATED_VALIDATED'
+    | 'CALIBRATION_REJECTED_USE_BASELINE'
+    | 'DEGRADED_INSUFFICIENT_LABELS'
+  is_calibrated: boolean
+  recommended_mode: 'CALIBRATED_PLATT' | 'HEURISTIC_RANKING_ONLY'
+  degradation_reason?: string
+  rejection_reasons?: string[]
+  platt_parameters: {
+    slope_a: number
+    intercept_b: number
+    score_scale: number
+  } | null
+  baselines: {
+    prevalence_baseline: CalibrationMetricSummary
+    heuristic_sigmoid_baseline: CalibrationMetricSummary
+  } | null
+  calibrated_model: CalibrationMetricSummary | null
+}
+
+export interface LabeledRiskSampleInput {
+  equipment_code: string
+  as_of: string
+  risk_score: number
+  outcome_occurred: boolean
+}
+
+export interface CalibrationRequestPayload {
+  failure_type: FailureType
+  horizon_days: number
+  lookback_days: number
+  top_k_ratio?: number
+  samples: LabeledRiskSampleInput[]
+}
+
+export interface BacktestRequestPayload {
+  failure_type: FailureType
+  horizon_days: number
+  lookback_days: number
+  top_k_ratio?: number
+  cutoff_dates: string[]
 }
 
 export interface DashboardOverview {

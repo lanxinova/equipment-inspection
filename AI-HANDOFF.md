@@ -20,6 +20,8 @@
 - [backend/app/api/predictive.py](backend/app/api/predictive.py)
 - [backend/app/api/defects.py](backend/app/api/defects.py)
 - [frontend/src/pages/TaskList.tsx](frontend/src/pages/TaskList.tsx)
+- [frontend/src/pages/PredictiveMaintenance.tsx](frontend/src/pages/PredictiveMaintenance.tsx)
+- [frontend/src/utils/predictiveCalibration.ts](frontend/src/utils/predictiveCalibration.ts)
 
 ## 改动时优先核查
 
