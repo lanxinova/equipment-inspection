@@ -10,7 +10,7 @@ import type {
   MonthlyReportItem, AvailabilityItem, SchedulerJob,
   WorkTicket, WorkTicketStatus, WorkTicketType,
   OperationTicket, OperationTicketStatus, OperationTicketType,
-  PredictiveRiskItem,
+  PredictiveRiskItem, CalibrationReport, CalibrationRequestPayload, BacktestRequestPayload,
   SparePart, StockMovement, StockMovementType,
   EquipmentProfile,
 } from '../types'
@@ -204,6 +204,10 @@ export const opTicketApi = {
 export const predictiveApi = {
   ranking: (limit = 20) =>
     api.get<unknown, ApiResponse<PredictiveRiskItem[]>>('/predictive/ranking', { params: { limit } }),
+  calibrate: (data: CalibrationRequestPayload) =>
+    api.post<unknown, ApiResponse<CalibrationReport>>('/predictive/calibrate', data),
+  backtest: (data: BacktestRequestPayload) =>
+    api.post<unknown, ApiResponse<CalibrationReport>>('/predictive/backtest', data),
 }
 
 export interface AdminUser {
