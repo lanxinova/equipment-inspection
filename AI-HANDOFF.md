@@ -16,6 +16,8 @@
 - [backend/app/api/tasks.py](backend/app/api/tasks.py)
 - [backend/app/services/chemistry.py](backend/app/services/chemistry.py)
 - [backend/app/services/calibration.py](backend/app/services/calibration.py)
+- [backend/app/services/risk_calibration.py](backend/app/services/risk_calibration.py)
+- [backend/app/api/predictive.py](backend/app/api/predictive.py)
 - [backend/app/api/defects.py](backend/app/api/defects.py)
 - [frontend/src/pages/TaskList.tsx](frontend/src/pages/TaskList.tsx)
 
@@ -30,7 +32,7 @@
 
 ```bash
 cd backend
-python -m pytest -q tests/test_calibration_reminders.py tests/test_chemistry_trigger.py tests/test_clause_snapshot.py tests/test_record_replay.py
+python -m pytest -q tests/test_predictive_calibration.py tests/test_calibration_reminders.py tests/test_chemistry_trigger.py tests/test_clause_snapshot.py tests/test_record_replay.py
 ```
 
 界面改动在 `frontend/` 运行 `npm ci && npm run build`。交接时保存实际 SHA、复跑结果与未覆盖边界。演示和验证使用虚构数据。

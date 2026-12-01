@@ -248,6 +248,11 @@ PowerShell 可用 `Copy-Item .env.demo.example .env`（先确认没有现有 `.e
 
 面向电力信息化与后端架构展示的个人软件原型（[数智化电厂 12 模块作品集](https://github.com/lanxinova/smart-power-plant) · [在线交互演练台](https://lanxinova.github.io/power-plant.html)），全部采用模拟场景与虚构数据。
 
+### 预测性维护风险校准与时间留出评估（PP-070）
+
+- `GET /api/predictive/ranking` 显式标注启发式未校准边界（`is_calibrated_probability: false`、`probability_mode: "HEURISTIC_UNCALIBRATED"`、`target_failure_mode: "MAJOR_OR_CRITICAL_DEFECT"`、`horizon_days: 30`）。
+- 新增 `POST /api/predictive/calibrate` 与 `POST /api/predictive/backtest`：定义明确故障类型与预测窗口 `(as_of, as_of + horizon_days]`，采用严格按时间顺序切分的 30% 时间留出验证集，对比先验发生率基线、未校准启发式 Sigmoid 基线与 Platt 逻辑回归校准模型的 Brier Score、Brier Skill Score、ECE、ROC-AUC 与分桶可靠性图；标签不足或校准未优于基线时显式降级为排序模式。
+
 
 ## 持续维护
 
